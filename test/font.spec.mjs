@@ -181,6 +181,93 @@ describe('font.mjs', function() {
             assert.equal(tables.tableName, 'sfnt');
         });
     });
+
+    describe('layout features', function() {
+        let fira;
+        const gidByName = (font, name) => {
+            for (let i = 0; i < font.glyphs.length; i++) {
+                if (font.glyphs.get(i).name === name) return i;
+            }
+            return -1;
+        };
+        beforeEach(function() {
+            fira = loadSync('./test/fonts/FiraSansMedium.woff');
+        });
+
+        it('applies default ligatures without explicit features', function() {
+            assert.deepEqual(fira.stringToGlyphIndexes('fi'),
+                [gidByName(fira, 'f_i')]);
+            assert.deepEqual(fira.stringToGlyphIndexes('fl'),
+                [gidByName(fira, 'f_l')]);
+        });
+
+        it('keeps ligatures when explicitly enabled', function() {
+            assert.deepEqual(
+                fira.stringToGlyphIndexes('fi', { features: { liga: true } }),
+                [gidByName(fira, 'f_i')]);
+        });
+
+        it('splits ligatures when liga is disabled', function() {
+            assert.deepEqual(
+                fira.stringToGlyphIndexes('fi', { features: { liga: false } }),
+                [fira.charToGlyphIndex('f'), fira.charToGlyphIndex('i')]);
+        });
+
+        it('substitutes lowercase glyphs with small caps when smcp is enabled', function() {
+            assert.deepEqual(
+                fira.stringToGlyphIndexes('Hello', { features: { smcp: true } }),
+                ['H', 'e.sc', 'l.sc', 'l.sc', 'o.sc'].map(name => gidByName(fira, name)));
+        });
+
+        it('leaves capitals untouched under smcp', function() {
+            assert.deepEqual(
+                fira.stringToGlyphIndexes('OFFICE', { features: { smcp: true } }),
+                fira.stringToGlyphIndexes('OFFICE'));
+        });
+
+        it('runs small caps before ligatures so fi stays two small-caps glyphs', function() {
+            assert.deepEqual(
+                fira.stringToGlyphIndexes('fi', { features: { smcp: true } }),
+                [gidByName(fira, 'f.sc'), gidByName(fira, 'i.sc')]);
+        });
+
+        it('renders the small-caps proof with the expected bounding boxes and width', function() {
+            const roundBox = path => {
+                const box = path.getBoundingBox();
+                return [box.x1, box.y1, box.x2, box.y2]
+                    .map(value => Math.round(value * 10) / 10);
+            };
+            const paths = fira.getPaths('Hello', 0, 0, 1000, { features: { smcp: true } });
+            assert.deepEqual(paths.map(roundBox), [
+                [105, -689, 575, 0],
+                [785, -564, 1130, 0],
+                [1289, -564, 1631, 0],
+                [1756, -564, 2098, 0],
+                [2153, -574, 2664, 10]
+            ]);
+            assert.equal(
+                Math.round(fira.getAdvanceWidth('Hello', 1000, { features: { smcp: true } }) * 10) / 10,
+                2726);
+        });
+
+        it('renders the default fi ligature as a single stroke', function() {
+            const paths = fira.getPaths('fi', 0, 0, 1000);
+            assert.equal(paths.length, 1);
+            const box = paths[0].getBoundingBox();
+            assert.deepEqual(
+                [box.x1, box.y1, box.x2, box.y2].map(value => Math.round(value * 10) / 10),
+                [21, -750, 491, 0]);
+            assert.equal(Math.round(fira.getAdvanceWidth('fi', 1000) * 10) / 10, 585);
+        });
+
+        it('renders two strokes and width 615 for fi with liga disabled', function() {
+            const paths = fira.getPaths('fi', 0, 0, 1000, { features: { liga: false } });
+            assert.equal(paths.length, 2);
+            assert.equal(
+                Math.round(fira.getAdvanceWidth('fi', 1000, { features: { liga: false } }) * 10) / 10,
+                615);
+        });
+    });
 });
 
 describe('glyphset.mjs', function() {

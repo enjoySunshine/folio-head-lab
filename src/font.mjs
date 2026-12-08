@@ -211,15 +211,28 @@ Font.prototype.charToGlyph = function(c) {
 
 /**
  * Update features
- * @param {any} options features options
+ *
+ * `options` is the `features` map of the render options, e.g.
+ * `{ liga: false, smcp: true }`. Tags present in the default feature list
+ * stay enabled unless explicitly disabled, and tags enabled through the
+ * options (even when absent from the defaults) are appended. Tags the font
+ * does not actually support are filtered out later by the feature query.
+ * @param {object} [options] feature tags with a boolean enabling state
  */
 Font.prototype.updateFeatures = function (options) {
     // TODO: update all features options not only 'latn'.
+    const enabled = options && !Array.isArray(options) ? options : {};
     return this.defaultRenderOptions.features.map(feature => {
         if (feature.script === 'latn') {
+            const tags = feature.tags.slice();
+            for (const tag in enabled) {
+                if (enabled[tag] && tags.indexOf(tag) === -1) {
+                    tags.push(tag);
+                }
+            }
             return {
                 script: 'latn',
-                tags: feature.tags.filter(tag => options[tag])
+                tags: tags.filter(tag => enabled[tag] !== false)
             };
         } else {
             return feature;

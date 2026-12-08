@@ -87,6 +87,35 @@ describe('bidi.mjs', function() {
             let glyphIndexes = bidiFira.getTextGlyphs('fi'); // fi => ﬁ
             assert.deepEqual(glyphIndexes, [1145]);
         });
+        it('should apply latin small caps', function () {
+            const bidi = new Bidi();
+            bidi.registerModifier(
+                'glyphIndex', null, token => latinFont.charToGlyphIndex(token.char)
+            );
+            bidi.applyFeatures(latinFont, [{ script: 'latn', tags: ['smcp'] }]);
+            const gidByName = name => {
+                for (let i = 0; i < latinFont.glyphs.length; i++) {
+                    if (latinFont.glyphs.get(i).name === name) return i;
+                }
+                return -1;
+            };
+            const expected = ['H', 'e.sc', 'l.sc', 'l.sc', 'o.sc'].map(gidByName);
+            assert.deepEqual(bidi.getTextGlyphs('Hello'), expected);
+        });
+        it('should keep small-caps fi as two glyphs', function () {
+            const bidi = new Bidi();
+            bidi.registerModifier(
+                'glyphIndex', null, token => latinFont.charToGlyphIndex(token.char)
+            );
+            bidi.applyFeatures(latinFont, [{ script: 'latn', tags: ['smcp', 'liga'] }]);
+            const gidByName = name => {
+                for (let i = 0; i < latinFont.glyphs.length; i++) {
+                    if (latinFont.glyphs.get(i).name === name) return i;
+                }
+                return -1;
+            };
+            assert.deepEqual(bidi.getTextGlyphs('fi'), [gidByName('f.sc'), gidByName('i.sc')]);
+        });
     });
 
     describe('Unicode Variation Sequences (UVSes)', function() {

@@ -13,6 +13,7 @@ import ccmpReplacementCheck from './features/ccmp/contextCheck/ccmpReplacement.m
 import ccmpReplacement from './features/ccmp/ccmpReplacementLigatures.mjs';
 import latinWordCheck from './features/latn/contextCheck/latinWord.mjs';
 import latinLigature from './features/latn/latinLigatures.mjs';
+import latinSmallCaps from './features/latn/latinSmallCaps.mjs';
 import thaiWordCheck from './features/thai/contextCheck/thaiWord.mjs';
 import thaiGlyphComposition from './features/thai/thaiGlyphComposition.mjs';
 import thaiLigatures from './features/thai/thaiLigatures.mjs';
@@ -190,6 +191,19 @@ function applyArabicRequireLigatures() {
 }
 
 /**
+ * Apply Latin small caps
+ */
+function applyLatinSmallCaps() {
+    if (!this.hasFeatureEnabled('latn', 'smcp')) return;
+    checkGlyphIndexStatus.call(this);
+    const ranges = this.tokenizer.getContextRanges('latinWord');
+    for(let i = 0; i < ranges.length; i++) {
+        const range = ranges[i];
+        latinSmallCaps.call(this, range);
+    }
+}
+
+/**
  * Apply required arabic ligatures
  */
 function applyLatinLigatures() {
@@ -247,6 +261,10 @@ Bidi.prototype.applyFeaturesToContexts = function () {
         applyArabicRequireLigatures.call(this);
     }
     if (this.checkContextReady('latinWord')) {
+        // Small caps run before ligatures: lowercase glyphs are substituted
+        // first, so e.g. 'fi' under smcp becomes two small-caps glyphs and
+        // no longer matches the standard ligature coverage.
+        applyLatinSmallCaps.call(this);
         applyLatinLigatures.call(this);
     }
     if (this.checkContextReady('arabicSentence')) {
